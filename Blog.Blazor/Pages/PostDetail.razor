@@ -6,6 +6,7 @@
 @inject IHttpClientFactory HttpClientFactory
 @inject NavigationManager Navigate;
 @inject IConfiguration Configuration
+@inject ISnackbar Snackbar
 
 <h3>PostDetail</h3>
 
@@ -23,10 +24,15 @@ else
                 <div class="flex-grow-1">
                     <PostHeader Post="_post"/>
                 </div>
-                <MudMenu Icon="@Icons.Material.Filled.MoreVert"
-                         AriaLabel="Open post menu">
-                    <MudMenuItem @onclick="DeletePost">Delete</MudMenuItem>
-                </MudMenu>
+                @* Server-computed (same rule the API enforces), so this is
+                   UI convenience only — the real check is in the API. *@
+                @if (_post.CanDelete)
+                {
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                             AriaLabel="Open post menu">
+                        <MudMenuItem @onclick="DeletePost">Delete</MudMenuItem>
+                    </MudMenu>
+                }
             </div>
             <div>@_post.Text</div>
         </MudCardContent>
@@ -170,10 +176,24 @@ else
         var client = HttpClientFactory.CreateClient("AuthorizedClient");
         try
         {
-            await client.DeleteAsync(
+            var response = await client.DeleteAsync(
                 $"api/v1/Post/{Id}"
                 );
-            
+
+            // DeleteAsync doesn't throw on 4xx/5xx — without this check a
+            // refused delete would navigate away as if it had worked.
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                Snackbar.Add("You can only delete your own posts.", Severity.Error);
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Couldn't delete the post. Please try again.", Severity.Error);
+                return;
+            }
+
             Navigate.NavigateTo("posts");
         }
         catch (Exception e)
@@ -235,7 +255,6 @@ else
     public class GetPostByIdDtoRes
     {
         public Guid Id { get; set; }
-        public Guid UserProfileId { get; set; }
         public UserProfile UserProfile { get; set; }
         public string Text { get; set; }
         public List<PostComment> Comments { get; set; }
@@ -243,6 +262,7 @@ else
         public int EngagementScore { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
+        public bool CanDelete { get; set; }
     }
 
     public class InteractionCount
