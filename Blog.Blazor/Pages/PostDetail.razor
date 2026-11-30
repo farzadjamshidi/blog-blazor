@@ -207,9 +207,22 @@ else
         var client = HttpClientFactory.CreateClient("AuthorizedClient");
         try
         {
-            await client.DeleteAsync(
+            var response = await client.DeleteAsync(
                 $"api/v1/Post/{Id}/Comment/{comment.Id}"
             );
+
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                Snackbar.Add("You can't delete this comment.", Severity.Error);
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Couldn't delete the comment. Please try again.", Severity.Error);
+                return;
+            }
+
             await LoadPostAsync();
         }
         catch (Exception e)
@@ -287,6 +300,7 @@ else
         public string Text { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
+        public bool CanDelete { get; set; }
     }
 
     public class UserProfile

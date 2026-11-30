@@ -14,10 +14,14 @@
                 <div>@Comment.UserProfile.BasicInfo.CurrentCity</div>
             </div>
         </div>
-        <MudMenu Icon="@Icons.Material.Filled.MoreVert"
-                 AriaLabel="Open post menu">
-            <MudMenuItem @onclick="DeleteComment">Delete</MudMenuItem>
-        </MudMenu>
+        @* Server-computed; the API still enforces it. *@
+        @if (Comment.CanDelete)
+        {
+            <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                     AriaLabel="Open comment menu">
+                <MudMenuItem @onclick="DeleteComment">Delete</MudMenuItem>
+            </MudMenu>
+        }
     </div>
 
     <div>@Comment.Text</div>
