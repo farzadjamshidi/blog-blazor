@@ -1,51 +1,11 @@
 @page "/login"
-@using Blog.Blazor.Extensions
-@inject IHttpClientFactory HttpClientFactory
+@using Blog.Blazor.Services
+@inject BffLinks Links
 @inject NavigationManager Navigation
 
-
-<h3>Login</h3>
-
-<EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
-    <DataAnnotationsValidator />
-    <ValidationSummary />
-
-    <div>
-        <label>User Name:</label>
-        <InputText @bind-Value="loginModel.UserName" />
-    </div>
-    <div>
-        <label>Password:</label>
-        <InputText @bind-Value="loginModel.Password" type="password" />
-    </div>
-
-    <button type="submit">Login</button>
-</EditForm>
+@* Login happens on Keycloak's page (learning-notes 53, K6); this route only redirects there. *@
+<p>Redirecting to login…</p>
 
 @code {
-    private LoginModel loginModel = new LoginModel();
-
-    [Inject] public AuthenticationStateProvider authStateProvider { get; set; }
-
-    private async Task HandleLogin()
-    {
-        var client = HttpClientFactory.CreateClient("AuthorizedClient");
-        var response = await client.PostAsJsonAsync("bff/login", loginModel);
-        if (response.IsSuccessStatusCode)
-        {
-            var customAuthStateProvider = (CustomAuthenticationStateProvider)authStateProvider;
-            await customAuthStateProvider.RefreshAuthenticationStateAsync();
-            Navigation.NavigateTo("/");
-        }
-        else
-        {
-            // Handle error
-        }
-    }
-
-    public class LoginModel
-    {
-        public string UserName { get; set; }
-        public string Password { get; set; }
-    }
+    protected override void OnInitialized() => Navigation.NavigateTo(Links.Login(Navigation.BaseUri), forceLoad: true);
 }

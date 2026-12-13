@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 
@@ -7,9 +8,7 @@ namespace Blog.Blazor.Extensions;
 // — no token lives client-side anymore to inspect, so "am I logged in"
 // means asking the server via bff/me (the HttpOnly session cookie is
 // sent automatically by CookieCredentialsHandler). The ClaimsPrincipal
-// built here is a placeholder either way — the pre-existing code this
-// replaces did the same thing, never deriving real claims from the
-// token either.
+// carries only the display name /bff/me returns.
 public class CustomAuthenticationStateProvider : AuthenticationStateProvider
 {
     private readonly IHttpClientFactory _httpClientFactory;
@@ -60,15 +59,11 @@ public class CustomAuthenticationStateProvider : AuthenticationStateProvider
                 return _anonymous;
             }
 
-            // A placeholder claim, not derived from the real JWT — same
-            // fidelity as the code this replaced (it never decoded the
-            // token either, just checked whether one existed). Real
-            // claims (username, user profile id, ...) would need
-            // blog-gateway to actually parse the stored JWT in bff/me
-            // and return them; not done here, see learning-notes/notes/50-bff-token-handler.md.
+            // Display name from the ID token (K6); old sessions have none.
+            var me = await response.Content.ReadFromJsonAsync<MeResponse>();
             return new ClaimsPrincipal(new ClaimsIdentity(new List<Claim>
             {
-                new Claim(ClaimTypes.Name, "Name")
+                new Claim(ClaimTypes.Name, me?.Name ?? me?.Email ?? "there")
             }, "CookieAuth"));
         }
         catch (Exception)
@@ -79,4 +74,6 @@ public class CustomAuthenticationStateProvider : AuthenticationStateProvider
             return _anonymous;
         }
     }
+
+    private record MeResponse(string? Name, string? Email);
 }

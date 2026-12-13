@@ -1,3 +1,5 @@
+using System.Net;
+using Blog.Blazor.Services;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace Blog.Blazor.Extensions;
@@ -23,6 +25,20 @@ public class CookieCredentialsHandler : DelegatingHandler
     }
 }
 
+// Any API call answered with 401 (except the login-state check itself) tells the layout to re-check the session.
+public class UnauthorizedResponseHandler(SessionEvents sessionEvents) : DelegatingHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Unauthorized && request.RequestUri?.AbsolutePath.EndsWith("/bff/me") != true)
+        {
+            sessionEvents.RaiseUnauthorized();
+        }
+        return response;
+    }
+}
+
 public static class HttpClientExtensions
 {
     // Replaces the old AddCustomAuthorizationHandler (which read a JWT
@@ -34,6 +50,7 @@ public static class HttpClientExtensions
     public static void AddCookieCredentialsHandler(this IServiceCollection services, string apiBaseUrl)
     {
         services.AddTransient<CookieCredentialsHandler>();
+        services.AddTransient<UnauthorizedResponseHandler>();
 
         // 9.4 — retry (exponential backoff + jitter), circuit breaker,
         // per-attempt and total-request timeouts, all with sensible
@@ -41,6 +58,7 @@ public static class HttpClientExtensions
         // so it works the same under Blazor WASM's Fetch-based transport.
         services.AddHttpClient("AuthorizedClient", client => client.BaseAddress = new Uri(apiBaseUrl))
             .AddHttpMessageHandler<CookieCredentialsHandler>()
+            .AddHttpMessageHandler<UnauthorizedResponseHandler>()
             .AddStandardResilienceHandler();
     }
 }
