@@ -15,7 +15,7 @@ public class CookieCredentialsHandler : DelegatingHandler
     // Runs before every request this handler is attached to (both the
     // shared AuthorizedClient below, and the SignalR hub connection in
     // PostDetail.razor, which reuses this same handler). Without this,
-    // the browser would silently omit the bff_session cookie on any
+    // the browser would silently omit the bff_auth session cookie on any
     // cross-origin request (blog-blazor's origin is a different port
     // than blog-gateway's) and every call would look logged-out.
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

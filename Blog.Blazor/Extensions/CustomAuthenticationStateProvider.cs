@@ -43,7 +43,7 @@ public class CustomAuthenticationStateProvider : AuthenticationStateProvider
     // The actual "am I logged in" check. No token to inspect locally
     // anymore, so this asks blog-gateway's BFF endpoint instead —
     // CookieCredentialsHandler (on the AuthorizedClient pipeline) makes
-    // sure the HttpOnly bff_session cookie actually gets sent along with
+    // sure the HttpOnly bff_auth cookie actually gets sent along with
     // this call. 200 back means the gateway found a real token in its
     // session store for this cookie; 401 means it didn't (no session, or
     // an expired/evicted one).
