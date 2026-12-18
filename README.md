@@ -8,12 +8,16 @@ gateway exists — see `../learning-notes/notes/45-api-gateway-in-practice.md`
 and `44-notifications-service-hub-move.md`). It doesn't run anything on
 its own.
 
+Login, registration and logout go through the gateway to Keycloak. This
+app never sees a password or token; the browser only holds the gateway's
+HttpOnly session cookie.
+
 ## Prerequisites
 
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 - `Blog.API`, `blog-notifications`, and `blog-gateway` running first —
   see `../blog/README.md` (its Docker Compose setup runs all three, plus
-  RabbitMQ). By default this app points at the gateway's Docker Compose
+  Keycloak and RabbitMQ). By default this app points at the gateway's Docker Compose
   port, `http://localhost:8082`, for both `ApiBaseUrl` and
   `NotificationsBaseUrl`.
 
@@ -24,7 +28,9 @@ cd Blog.Blazor
 dotnet run
 ```
 
-Opens at `https://localhost:7279` (the `https` launch profile). The base
+Opens at `http://localhost:5030`. Use this address rather than the `https`
+profile's `https://localhost:7279`: the gateway only accepts logins from
+addresses in its `Oidc:AllowedReturnOrigins`. The base
 URLs come from `wwwroot/appsettings.Development.json` — if your local
 services run on different ports, update `ApiBaseUrl`/`NotificationsBaseUrl`
 there. Without `NotificationsBaseUrl` configured, live comment
