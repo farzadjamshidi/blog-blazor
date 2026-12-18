@@ -3,6 +3,7 @@
 @inject HttpClient Http
 @inject NavigationManager Navigation
 @inject IHttpClientFactory HttpClientFactory
+@inject ISnackbar Snackbar
 @attribute [Authorize()]
 
 <h3>Create Post</h3>
@@ -27,6 +28,11 @@
         public string Text { get; set; }
     }
 
+    public class CreatePostDtoRes
+    {
+        public Guid Id { get; set; }
+    }
+
     private CreatePost post = new CreatePost();
 
     protected override void OnInitialized()
@@ -37,8 +43,26 @@
     private async Task InsertPost()
     {
         var client = HttpClientFactory.CreateClient("AuthorizedClient");
-        await client.PostAsJsonAsync<CreatePost>("api/v1/Post", post);
-        Navigation.NavigateTo("/home");
+        try
+        {
+            var response = await client.PostAsJsonAsync<CreatePost>("api/v1/Post", post);
+
+            // PostAsJsonAsync doesn't throw on 4xx/5xx — without this check a
+            // rejected post would navigate away and lose the text.
+            if (!response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Couldn't create the post. Please try again.", Severity.Error);
+                return;
+            }
+
+            var createdPost = await response.Content.ReadFromJsonAsync<CreatePostDtoRes>();
+            Navigation.NavigateTo($"post/{createdPost!.Id}");
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e);
+            Snackbar.Add("Couldn't create the post. Please try again.", Severity.Error);
+        }
     }
 
 }
