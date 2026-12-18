@@ -1,8 +1,12 @@
-﻿@using Blog.Blazor.Extensions
+@using Blog.Blazor.Extensions
+@using Blog.Blazor.Services
 @inject AuthenticationStateProvider authStateProvider;
 @inject NavigationManager Navigation;
-@inject IHttpClientFactory HttpClientFactory;
+@inject BffLinks Links;
+@inject SessionEvents SessionEvents;
+@inject ISnackbar Snackbar;
 @inherits LayoutComponentBase
+@implements IDisposable
 
 @* Required *@
 <MudThemeProvider />
@@ -24,10 +28,15 @@
             <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
             <AuthorizeView>
                 <Authorized>
-                    <a @onclick="Logout" href="javascript:void(0)">Logout</a>
+                    <span class="ms-4">Hello, @context.User.Identity?.Name</span>
+                    @* A real form post: logout redirects through Keycloak, which fetch can't follow. *@
+                    <form method="post" action="@Links.Logout" class="d-inline">
+                        <button type="submit" class="btn btn-link p-0 align-baseline">Logout</button>
+                    </form>
                 </Authorized>
                 <NotAuthorized>
-                    <a href="login">Login</a>
+                    <a href="@Links.Login()">Login</a>
+                    <a href="@Links.Register()">Register</a>
                 </NotAuthorized>
             </AuthorizeView>
         </div>
@@ -40,13 +49,44 @@
 
 @code
 {
-    private async Task Logout()
-    {
-        var client = HttpClientFactory.CreateClient("AuthorizedClient");
-        await client.PostAsync("bff/logout", null);
+    private bool _checkingSession;
 
-        var customAuthStateProvider = (CustomAuthenticationStateProvider)authStateProvider;
-        await customAuthStateProvider.RefreshAuthenticationStateAsync();
-        Navigation.NavigateTo("/");
+    protected override void OnInitialized()
+    {
+        // Re-render on navigation so Login/Register carry the current page as returnUrl.
+        Navigation.LocationChanged += OnLocationChanged;
+        SessionEvents.Unauthorized += OnUnauthorized;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    // An API call got 401: if we thought we were logged in and the gateway now says no, the session expired.
+    private void OnUnauthorized() => InvokeAsync(async () =>
+    {
+        if (_checkingSession) return;
+        _checkingSession = true;
+        try
+        {
+            var wasLoggedIn = (await authStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
+            if (!wasLoggedIn) return;
+
+            var provider = (CustomAuthenticationStateProvider)authStateProvider;
+            await provider.RefreshAuthenticationStateAsync();
+            var stillLoggedIn = (await authStateProvider.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
+            if (!stillLoggedIn)
+            {
+                Snackbar.Add("Your session has expired — please log in.", Severity.Warning);
+            }
+        }
+        finally
+        {
+            _checkingSession = false;
+        }
+    });
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        SessionEvents.Unauthorized -= OnUnauthorized;
     }
 }

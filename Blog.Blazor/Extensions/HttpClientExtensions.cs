@@ -1,3 +1,5 @@
+using System.Net;
+using Blog.Blazor.Services;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace Blog.Blazor.Extensions;
@@ -13,13 +15,27 @@ public class CookieCredentialsHandler : DelegatingHandler
     // Runs before every request this handler is attached to (both the
     // shared AuthorizedClient below, and the SignalR hub connection in
     // PostDetail.razor, which reuses this same handler). Without this,
-    // the browser would silently omit the bff_session cookie on any
+    // the browser would silently omit the bff_auth session cookie on any
     // cross-origin request (blog-blazor's origin is a different port
     // than blog-gateway's) and every call would look logged-out.
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
         return base.SendAsync(request, cancellationToken);
+    }
+}
+
+// Any API call answered with 401 (except the login-state check itself) tells the layout to re-check the session.
+public class UnauthorizedResponseHandler(SessionEvents sessionEvents) : DelegatingHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Unauthorized && request.RequestUri?.AbsolutePath.EndsWith("/bff/me") != true)
+        {
+            sessionEvents.RaiseUnauthorized();
+        }
+        return response;
     }
 }
 
@@ -34,6 +50,7 @@ public static class HttpClientExtensions
     public static void AddCookieCredentialsHandler(this IServiceCollection services, string apiBaseUrl)
     {
         services.AddTransient<CookieCredentialsHandler>();
+        services.AddTransient<UnauthorizedResponseHandler>();
 
         // 9.4 — retry (exponential backoff + jitter), circuit breaker,
         // per-attempt and total-request timeouts, all with sensible
@@ -41,6 +58,7 @@ public static class HttpClientExtensions
         // so it works the same under Blazor WASM's Fetch-based transport.
         services.AddHttpClient("AuthorizedClient", client => client.BaseAddress = new Uri(apiBaseUrl))
             .AddHttpMessageHandler<CookieCredentialsHandler>()
+            .AddHttpMessageHandler<UnauthorizedResponseHandler>()
             .AddStandardResilienceHandler();
     }
 }

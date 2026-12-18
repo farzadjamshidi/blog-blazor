@@ -137,6 +137,8 @@ else
             {
                 options.HttpMessageHandlerFactory = inner => new CookieCredentialsHandler { InnerHandler = inner };
             })
+            // The server closes the connection when its token expires (K6); reconnecting gets a fresh one via the gateway.
+            .WithAutomaticReconnect()
             .Build();
 
         // Only this post's author ever receives this (server-side

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Blog.Blazor;
 using Blog.Blazor.Extensions;
 using Microsoft.AspNetCore.Components.Authorization;
+using Blog.Blazor.Services;
 using MudBlazor.Services;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
@@ -20,5 +21,7 @@ builder.Services.AddScoped<AuthenticationStateProvider, CustomAuthenticationStat
 builder.Services.AddAuthorizationCore();
 builder.Services.AddCookieCredentialsHandler(apiBaseUrl);
 builder.Services.AddMudServices();
+builder.Services.AddSingleton<SessionEvents>();
+builder.Services.AddScoped<BffLinks>();
 
 await builder.Build().RunAsync();
