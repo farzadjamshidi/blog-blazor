@@ -238,13 +238,23 @@ else
         var client = HttpClientFactory.CreateClient("AuthorizedClient");
         try
         {
-            await client.PostAsJsonAsync<CreateComment>($"api/v1/Post/{Id}/Comment", _createComment);
+            var response = await client.PostAsJsonAsync<CreateComment>($"api/v1/Post/{Id}/Comment", _createComment);
+
+            // PostAsJsonAsync doesn't throw on 4xx/5xx — without this check a
+            // rejected comment would clear the field as if it had worked.
+            if (!response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Couldn't add the comment. Please try again.", Severity.Error);
+                return;
+            }
+
             _createComment.Text = "";
             await LoadPostAsync();
         }
         catch (Exception e)
         {
             Console.WriteLine(e);
+            Snackbar.Add("Couldn't add the comment. Please try again.", Severity.Error);
         }
         
     }
