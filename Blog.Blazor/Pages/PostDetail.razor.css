@@ -1,0 +1,27 @@
+.reaction {
+    padding: 4px 8px;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.reaction:hover {
+    background-color: var(--mud-palette-action-default-hover);
+}
+
+.reaction[aria-pressed="true"] {
+    border-color: var(--mud-palette-primary);
+    background-color: var(--mud-palette-primary-hover);
+}
+
+.reaction:focus-visible {
+    outline: 2px solid var(--mud-palette-text-primary);
+    outline-offset: 2px;
+}
+
+.reaction:disabled {
+    cursor: default;
+}
